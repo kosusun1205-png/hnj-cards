@@ -1,8 +1,8 @@
 name: 스레드 밤 글 자동 게시
 
 on:
-  schedule:
-    - cron: '41 7 * * *'    # 한국 16:41 시작 → 20:30까지 기다렸다 게시 (예약 지연 대비)
+  # 예약 실행은 뺌: PC 작업 스케줄러(night_dispatch.py)가 20:30·21:30·22:30에 직접 실행.
+  # 예약 실행과 PC 실행이 겹쳐 12/3에 두 번 게시된 적 있음.
   workflow_dispatch:
     inputs:
       dry_run:

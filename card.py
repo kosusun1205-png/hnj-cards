@@ -551,10 +551,11 @@ def publish(today, sha, media_sha="", dry_run=False):
         f"{r['tti']}띠 오늘은 {'★' * r['star']}{'☆' * (5 - r['star'])}! \"{l}\" 좋은 하루 보내세요 🧡"
         for r, l in zip(data["rows"], data["copy"]["lines"]))
     body += "\n\n──────── 댓글 답글용 (해당 띠 줄 복사) ────────\n" + cheat
-    np = os.path.join("cards", f"{today:%Y%m%d}_night.txt")
-    if os.path.exists(np):
-        body += ("\n\n──────── 오늘 밤 스레드 글 (아침 블로그 요약이 만들어지면 그걸로 바뀜) ────────\n"
-                 + open(np, encoding="utf-8").read())
+    try:
+        import night
+        body += "\n\n──────── 오늘 밤 스레드 글 ────────\n" + night.make_night(today)
+    except Exception as e:
+        log(f"밤 글 미리보기 실패: {e}")
     notify_owner(secrets, today, subject, body + "\n\n──────── 캡션 ────────\n" + caption, jpg)
     if failed:
         sys.exit(1)

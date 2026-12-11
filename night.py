@@ -1,6 +1,11 @@
-"""스레드 밤 글: 그날 블로그 글의 요약 (없으면 일진의 상징 하나로 쓰는 짧고 쉬운 위로의 글). 글만, 이미지 없음.
+"""스레드 밤 글. 글만, 이미지 없음.
 
-- PC의 블로그 자동 작성이 아침에 cards/YYYYMMDD_night_blog.txt 를 올려 두면 그 글을 게시
+2026-12-11부터: 위로 글·블로그 요약은 반응이 거의 없어서(조회 수십, 좋아요 0에서 2)
+띠가 나오는 글로 바꿈. 우선순위:
+1. night/YYYYMMDD.txt  대화에서 미리 써 둔 '띠별 ○○' 공감 리스트 (AI 비용 없음)
+2. cards/YYYYMMDD_night_blog.txt  블로그 요약 (요청 때만 생김)
+3. 내일 띠별 미리 보기 (아침 카드와 같은 계산, AI 안 씀)
+write_night(위로 글)은 예전 방식으로 남겨 둠.
 
 - 아침 자동 게시 때 미리 만들어 cards/YYYYMMDD_night.txt 로 저장 (알림 메일로 미리보기)
 - 밤 워크플로가 그 글을 스레드에 게시, 게시 기록 cards/YYYYMMDD_posted_night.txt
@@ -120,21 +125,55 @@ def blog_night_path(today):
     return os.path.join("cards", f"{today:%Y%m%d}_night_blog.txt")
 
 
+def prepared_path(today):
+    """미리 써 둔 밤 글 (띠별 공감 리스트). 2026-12-11부터 기본 형식."""
+    return os.path.join("night", f"{today:%Y%m%d}.txt")
+
+
+def preview_night(today):
+    """써 둔 글이 없는 날: 아침 카드와 같은 계산으로 '내일 띠별 미리 보기' (AI 안 씀)."""
+    from datetime import timedelta
+    from card import build_rows
+    tm = today + timedelta(days=1)
+    _, rows = build_rows(tm)
+    top = max(r["star"] for r in rows)
+    low = min(r["star"] for r in rows)
+    best = [r for r in rows if r["star"] == top]
+    worst = [r for r in rows if r["star"] == low]
+    lines = [f"내일 {tm.month}월 {tm.day}일 {WEEK[tm.weekday()]}요일, 띠별 미리 보기", "",
+             "운 좋은 띠: " + ", ".join(r["tti"] + "띠" for r in best),
+             best[0]["meaning"]]
+    if low <= 2:
+        lines += ["", "조심할 띠: " + ", ".join(r["tti"] + "띠" for r in worst), worst[0]["meaning"]]
+    lines += ["", "전체 띠 별점은 내일 아침에 올라와요.", "내 띠 있어요?"]
+    return "\n".join(lines)
+
+
 def make_night(today):
-    """밤 글: 블로그 요약 글이 있으면 그걸 쓰고, 없으면 위로 글 생성
+    """밤 글: 써 둔 띠별 글 → 블로그 요약 → 내일 띠별 미리 보기 순
     (이미 있으면 그대로 둠 → 미리보기한 글이 그대로 게시됨)."""
-    b = blog_night_path(today)
-    if os.path.exists(b):
-        return open(b, encoding="utf-8").read().strip()
+    for path in (prepared_path(today), blog_night_path(today)):
+        if os.path.exists(path):
+            return open(path, encoding="utf-8").read().strip()
     p = night_path(today)
     if os.path.exists(p):
         return open(p, encoding="utf-8").read()
-    text = write_night(today, theme_angle(today))
+    text = preview_night(today)
     os.makedirs("cards", exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         f.write(text)
     log(f"밤 글 생성: {p}")
     return text
+
+
+def posted_tonight(token, today):
+    """스레드에 오늘 18시(한국) 이후 올라간 글이 이미 있는지 (12/3 두 번 게시 재발 방지)."""
+    posts = _api(TH_API, "GET", "me/threads", fields="timestamp", limit=5, access_token=token).get("data", [])
+    for p in posts:
+        t = datetime.strptime(p["timestamp"], "%Y-%m-%dT%H:%M:%S%z").astimezone(KST)
+        if t.date() == today and t.hour >= 18:
+            return True
+    return False
 
 
 def publish_night(today, dry_run=False):
@@ -146,6 +185,9 @@ def publish_night(today, dry_run=False):
         log(f"지금은 {hour}시라 밤 글을 올리지 않음 (18~23시에만 게시)")
         return
     token = os.environ["THREADS_TOKEN"]
+    if posted_tonight(token, today):              # 기록 파일이 늦게 올라와도 두 번 올리지 않게
+        log("오늘 18시 이후 이미 올라간 글이 있어 건너뜀")
+        return
     text = make_night(today)
     cid = _api(TH_API, "POST", "me/threads", media_type="TEXT", text=text, access_token=token)["id"]
     _wait(TH_API, cid, token, "status", ("FINISHED",), 20)
