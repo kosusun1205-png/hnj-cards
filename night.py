@@ -149,8 +149,46 @@ def preview_night(today):
     return "\n".join(lines)
 
 
+EMOJI = dict(zip("子丑寅卯辰巳午未申酉戌亥", "🐭🐮🐯🐰🐲🐍🐴🐑🐵🐔🐶🐷"))
+LUCKY_HEAD = ["내일 그냥 운 좋은 세 띠", "내일 웃을 일 생기는 띠", "내일 일이 술술 풀리는 띠",
+              "내일 도와주는 사람 생기는 띠", "주말 시작부터 운 좋은 띠",
+              "내일 일요일, 기분 좋은 일 생기는 띠", "내일 월요일, 출근길부터 잘 풀리는 띠"]
+LUCKY_END = ["해당되면 태어난 해 남기고 가요 🍀", "내 띠 있으면 받아 가요 🍀",
+             "가족·친구 띠 있으면 알려 주세요 🍀"]
+REASON = {"삼합": "같은 편이 생겨 일이 술술 풀리고", "육합": "손발 맞는 사람에게 도움 받는 날이에요."}
+
+
+def birth_years(zhi):
+    """그 띠의 태어난 해 (지금 20대 초반부터 70대 초반까지)."""
+    k = "子丑寅卯辰巳午未申酉戌亥".index(zhi)
+    return [y for y in range(1955, 2006) if (y - 4) % 12 == k]
+
+
+def lucky_night(today):
+    """기본 밤 글: 내일 별 다섯 개 띠(삼합 둘 + 육합 하나) + 태어난 해. AI 안 씀.
+    스레드 인기 사주 글 조사(2026-12-11): 12띠 전부보다 '고른 두세 띠 + 출생 연도 + 해당되면 남겨 달라'가
+    좋아요 200에서 800, 댓글 수십에서 수백으로 가장 반응이 큼."""
+    from datetime import timedelta
+    from card import build_rows
+    tm = today + timedelta(days=1)
+    _, rows = build_rows(tm)
+    best = [r for r in rows if r["star"] == 5]
+    lines = [LUCKY_HEAD[today.weekday()], ""]
+    for r in best:
+        lines.append(f"{EMOJI[r['zhi']]} {r['tti']}띠 " + " • ".join(map(str, birth_years(r["zhi"]))))
+    sam = [r["tti"] + "띠" for r in best if r["rel"] == "삼합"]
+    yuk = [r["tti"] + "띠" for r in best if r["rel"] == "육합"]
+    lines.append("")
+    if sam:
+        lines.append(f"{'·'.join(sam)}는 {REASON['삼합']}" + ("," if yuk else " 날이에요."))
+    if yuk:
+        lines.append(f"{'·'.join(yuk)}는 {REASON['육합']}")
+    lines += ["", LUCKY_END[today.toordinal() % len(LUCKY_END)]]
+    return "\n".join(lines)
+
+
 def make_night(today):
-    """밤 글: 써 둔 띠별 글 → 블로그 요약 → 내일 띠별 미리 보기 순
+    """밤 글: 써 둔 띠별 글(주말) → 블로그 요약 → 내일 운 좋은 띠 순
     (이미 있으면 그대로 둠 → 미리보기한 글이 그대로 게시됨)."""
     for path in (prepared_path(today), blog_night_path(today)):
         if os.path.exists(path):
@@ -158,7 +196,7 @@ def make_night(today):
     p = night_path(today)
     if os.path.exists(p):
         return open(p, encoding="utf-8").read()
-    text = preview_night(today)
+    text = lucky_night(today)
     os.makedirs("cards", exist_ok=True)
     with open(p, "w", encoding="utf-8") as f:
         f.write(text)
