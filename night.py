@@ -155,7 +155,16 @@ LUCKY_HEAD = ["내일 그냥 운 좋은 세 띠", "내일 웃을 일 생기는 �
               "내일 일요일, 기분 좋은 일 생기는 띠", "내일 월요일, 출근길부터 잘 풀리는 띠"]
 LUCKY_END = ["해당되면 태어난 해 남기고 가요 🍀", "내 띠 있으면 받아 가요 🍀",
              "가족·친구 띠 있으면 알려 주세요 🍀"]
-REASON = {"삼합": "같은 편이 생겨 일이 술술 풀리고", "육합": "손발 맞는 사람에게 도움 받는 날이에요."}
+# 요일별 설명 (삼합 = 같은 편이 생겨 일이 풀림, 육합 = 짝처럼 손발 맞는 사람의 도움). 뜻은 같고 표현만 바꿈
+REASONS = [
+    ("같은 편이 생겨 일이 술술 풀리고", "손발 맞는 사람에게 도움 받는 날이에요."),
+    ("내 편이 늘어 웃을 일이 많아지고", "마음 맞는 사람과 즐거운 일이 생기는 날이에요."),
+    ("막혔던 일이 한 번에 풀리기 쉽고", "부탁하면 흔쾌히 들어주는 사람이 있는 날이에요."),
+    ("내 편이 되어 주는 사람이 여럿 생기고", "짝꿍 같은 사람이 손을 보태 주는 날이에요."),
+    ("어디를 가도 분위기가 내 편이고", "같이 있는 사람과 손발이 척척 맞는 날이에요."),
+    ("모임이나 약속이 즐겁게 흘러가고", "가까운 사람과 마음이 잘 통하는 날이에요."),
+    ("한 주 시작부터 일이 술술 풀리고", "함께 일하는 사람과 손발이 잘 맞는 날이에요."),
+]
 
 
 def birth_years(zhi):
@@ -178,11 +187,12 @@ def lucky_night(today):
         lines.append(f"{EMOJI[r['zhi']]} {r['tti']}띠 " + " • ".join(map(str, birth_years(r["zhi"]))))
     sam = [r["tti"] + "띠" for r in best if r["rel"] == "삼합"]
     yuk = [r["tti"] + "띠" for r in best if r["rel"] == "육합"]
+    s_txt, y_txt = REASONS[today.weekday()]
     lines.append("")
     if sam:
-        lines.append(f"{'·'.join(sam)}는 {REASON['삼합']}" + ("," if yuk else " 날이에요."))
+        lines.append(f"{'·'.join(sam)}는 {s_txt}" + ("," if yuk else "요."))
     if yuk:
-        lines.append(f"{'·'.join(yuk)}는 {REASON['육합']}")
+        lines.append(f"{'·'.join(yuk)}는 {y_txt}")
     lines += ["", LUCKY_END[today.toordinal() % len(LUCKY_END)]]
     return "\n".join(lines)
 
