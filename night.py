@@ -173,6 +173,33 @@ def birth_years(zhi):
     return [y for y in range(1955, 2006) if (y - 4) % 12 == k]
 
 
+# 기념일 (2026-12-25 사장님: "크리스마스 같은 기념일엔 기념일 관련 글로").
+# 큰 기념일은 night/에 띠별 리스트를 미리 써 두고, 못 쓴 날도 자동 글 제목에 기념일이 들어가게.
+# 현충일처럼 추모하는 날은 '운 좋은 띠'와 어울리지 않아 뺌.
+SOLAR_DAYS = {"0101": "새해 첫날", "0214": "발렌타인데이", "0301": "삼일절", "0314": "화이트데이",
+              "0505": "어린이날", "0508": "어버이날", "0515": "스승의 날", "0815": "광복절",
+              "1003": "개천절", "1009": "한글날", "1111": "빼빼로데이", "1224": "크리스마스이브",
+              "1225": "크리스마스", "1231": "올해 마지막 날"}
+LUNAR_DAYS = {(1, 1): "설날", (1, 15): "정월대보름", (4, 8): "부처님오신날", (8, 15): "추석"}
+JIEQI_DAYS = {"立春": "입춘", "冬至": "동지"}
+
+
+def holiday(d):
+    """그날 기념일 이름 (없으면 None)."""
+    if f"{d:%m%d}" in SOLAR_DAYS:
+        return SOLAR_DAYS[f"{d:%m%d}"]
+    lunar = Solar.fromYmd(d.year, d.month, d.day).getLunar()
+    if lunar.getMonth() > 0 and (lunar.getMonth(), lunar.getDay()) in LUNAR_DAYS:   # 윤달(음수) 제외
+        return LUNAR_DAYS[(lunar.getMonth(), lunar.getDay())]
+    return JIEQI_DAYS.get(lunar.getJieQi())
+
+
+def _iyeyo(word):
+    """받침 있으면 '이에요', 없으면 '예요'."""
+    c = ord(word[-1]) - 0xAC00
+    return "이에요" if 0 <= c < 11172 and c % 28 else "예요"
+
+
 def lucky_night(today):
     """기본 밤 글: 내일 별 다섯 개 띠(삼합 둘 + 육합 하나) + 태어난 해. AI 안 씀.
     스레드 인기 사주 글 조사(2026-12-11): 12띠 전부보다 '고른 두세 띠 + 출생 연도 + 해당되면 남겨 달라'가
@@ -182,7 +209,13 @@ def lucky_night(today):
     tm = today + timedelta(days=1)
     _, rows = build_rows(tm)
     best = [r for r in rows if r["star"] == 5]
-    lines = [LUCKY_HEAD[today.weekday()], ""]
+    head = LUCKY_HEAD[today.weekday()]
+    h_tm, h_today = holiday(tm), holiday(today)
+    if h_tm:                                     # 기념일 전날: 내일 기념일에 운 좋은 띠
+        head = f"내일 {h_tm}, 운 좋은 세 띠"
+    elif h_today:                                # 기념일 당일
+        head = f"오늘은 {h_today}{_iyeyo(h_today)}.\n내일 운 좋은 세 띠"
+    lines = [head, ""]
     for r in best:
         lines.append(f"{EMOJI[r['zhi']]} {r['tti']}띠 " + " • ".join(map(str, birth_years(r["zhi"]))))
     sam = [r["tti"] + "띠" for r in best if r["rel"] == "삼합"]
